@@ -495,6 +495,9 @@ public class WinderMove : MonoBehaviour
             freezeTimeLeft -= Time.deltaTime;
             if (freezeTimeLeft <= 0f)
                 EndFreeze();
+            // 태엽 정지당함: 키보드로는 못 움직이지만 마우스로 둘러보기(회전)는 됨
+            MoveInput = Vector2.zero;
+            Look(false);
             return;
         }
 
@@ -1813,7 +1816,7 @@ public class WinderMove : MonoBehaviour
         return false;
     }
 
-    void Look()
+    void Look(bool allowTurnKey = true)
     {
         if (GameSettings.MenuOpen)
             return;
@@ -1822,7 +1825,7 @@ public class WinderMove : MonoBehaviour
         float mouseX = Input.GetAxis("Mouse X");
         float mouseY = Input.GetAxis("Mouse Y");
 
-        if (PressedTurnAround())
+        if (allowTurnKey && PressedTurnAround())
         {
             Quaternion turned = Quaternion.Euler(0f, transform.eulerAngles.y + 180f, 0f);
             transform.rotation = turned;

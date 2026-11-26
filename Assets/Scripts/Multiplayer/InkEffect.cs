@@ -347,9 +347,9 @@ public class InkFace : MonoBehaviour
         float width;
         if (hasFace)
         {
-            center = face.center;
+            center = face.center + Vector3.up * height * 0.035f; // 표정 메쉬 가운데보다 살짝 위 = 눈
             center.y = Mathf.Clamp(center.y, body.min.y + height * 0.5f, body.min.y + height * 0.9f);
-            width = 2f * (Mathf.Abs(right.x) * face.extents.x + Mathf.Abs(right.z) * face.extents.z) * 1.5f;
+            width = 2f * (Mathf.Abs(right.x) * face.extents.x + Mathf.Abs(right.z) * face.extents.z) * 2.6f;
         }
         else
         {
@@ -357,16 +357,17 @@ public class InkFace : MonoBehaviour
             center += fwd * (Mathf.Abs(fwd.x) * body.extents.x + Mathf.Abs(fwd.z) * body.extents.z) * 0.8f;
             width = height * 0.4f;
         }
-        width = Mathf.Clamp(width, height * 0.25f, height * 0.55f);
+        width = Mathf.Clamp(width, height * 0.46f, height * 0.66f); // 두 눈을 완전히 덮고 얼굴 대부분을 가림
 
         GameObject go = new GameObject("InkFace");
         Transform parent = HeadBone();
         go.transform.SetParent(parent != null ? parent : transform, true);
-        go.transform.position = center + fwd * (height * 0.05f);
+        go.transform.position = center + fwd * (height * 0.07f);
         go.transform.rotation = Quaternion.LookRotation(-fwd, Vector3.up);
         go.transform.localScale = Vector3.one;
         Vector3 ls = go.transform.lossyScale;
-        go.transform.localScale = new Vector3(width / Mathf.Max(0.0001f, ls.x), width / Mathf.Max(0.0001f, ls.y), 1f / Mathf.Max(0.0001f, ls.z));
+        // 먹물 그림은 2:1 → 세로로 조금 늘려 눈 위·아래까지 덮음
+        go.transform.localScale = new Vector3(width / Mathf.Max(0.0001f, ls.x), width * 1.35f / Mathf.Max(0.0001f, ls.y), 1f / Mathf.Max(0.0001f, ls.z));
 
         sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = InkEffect.InkSprite;

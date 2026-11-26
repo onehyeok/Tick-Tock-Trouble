@@ -223,6 +223,11 @@ public partial class FusionMatchBackend : MonoBehaviour, IMatchBackend, INetwork
                 OnKicked();
                 break;
 
+            case H2C_NickTaken:
+                joinNickTaken = true;
+                joinKicked = true; // 들어가는 중 거절과 똑같이 처리 (이 방을 막지는 않음)
+                break;
+
             case H2C_Roster:
                 ReadRoster(rd);
                 break;

@@ -155,6 +155,7 @@ public partial class FusionMatchBackend : MonoBehaviour, IMatchBackend, INetwork
                 return false;
             joinStuck = false;
             joinKicked = false;
+            joinNickTaken = false;
             Application.logMessageReceived += WatchJoinError;
             Task<StartGameResult> start = r.StartGame(new StartGameArgs
             {
@@ -226,7 +227,7 @@ public partial class FusionMatchBackend : MonoBehaviour, IMatchBackend, INetwork
         if (!joined)
         {
             runner = null;
-            if (joinKicked)
+            if (joinKicked && !joinNickTaken)
             {
                 RoomInfo kickedFrom = rooms.Find(x => x.name == roomName);
                 if (kickedFrom != null && !string.IsNullOrEmpty(kickedFrom.roomId))
@@ -235,7 +236,9 @@ public partial class FusionMatchBackend : MonoBehaviour, IMatchBackend, INetwork
             if (silent)
                 return false;
             string msg;
-            if (joinKicked)
+            if (joinNickTaken)
+                msg = "같은 닉네임을 쓰는 사람이 이미 방에 있어요. 닉네임을 바꿔서 들어와 주세요.";
+            else if (joinKicked)
                 msg = KickedJoinMessage;
             else switch (result.ShutdownReason)
             {
@@ -694,6 +697,7 @@ public partial class FusionMatchBackend : MonoBehaviour, IMatchBackend, INetwork
     /// <summary>방장: 강퇴한 사람 닉네임 (다시 들어오려 하면 바로 내보냄)</summary>
     readonly HashSet<string> bannedNicks = new HashSet<string>();
     bool joinKicked;
+    bool joinNickTaken; // 같은 닉네임이 방에 있어서 거절됨
 
     /// <summary>방장: 강퇴. 봇은 바로 빼고, 사람은 알림을 보낸 뒤 연결을 끊음 (다시 못 들어옴)</summary>
     public void KickPlayer(int playerId)
@@ -881,6 +885,13 @@ public partial class FusionMatchBackend : MonoBehaviour, IMatchBackend, INetwork
     {
         if (players.Exists(p => p.id == player.PlayerId))
             return;
+        // 같은 닉네임이 이미 방에 있음 → 알리고 내보냄 (닉네임으로 팀·생존·방장 이어받기를 맞추므로 겹치면 안 됨)
+        if (players.Exists(p => string.Equals((p.nickname ?? "").Trim(), (nick ?? "").Trim(), StringComparison.OrdinalIgnoreCase)))
+        {
+            runner.SendReliableDataToPlayer(player, default(ReliableKey), Msg(H2C_NickTaken, w => { }));
+            StartCoroutine(DisconnectLater(player));
+            return;
+        }
         if (bannedNicks.Contains(nick ?? ""))
         {
             // 강퇴한 사람이 다시 들어옴 → 알리고 내보냄
