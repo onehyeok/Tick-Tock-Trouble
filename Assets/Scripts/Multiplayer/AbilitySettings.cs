@@ -28,7 +28,7 @@ public class AbilitySettings : ScriptableObject
     [Header("와인더 태엽")]
     [Tooltip("등 태엽 한 바퀴(= 능력 하나) 걸리는 시간(초)")]
     public float springTurnSeconds = 20f;
-    [Tooltip("황금 방망이가 나올 확률 (나머지를 회복하기·덫·명령하기가 똑같이 나눔)")]
+    [Tooltip("황금 방망이가 나올 확률 (나머지를 회복하기·덫·명령하기·먹물 공격·정지가 똑같이 나눔)")]
     [Range(0f, 1f)] public float goldChance = 0.05f;
 
     [Header("와인더 능력 (Lv1, Lv2, Lv3)")]
@@ -40,6 +40,12 @@ public class AbilitySettings : ScriptableObject
     public float commandRadius = 6f;
     [Tooltip("명령하기: 가만히 있다가 이모트할 때까지 시간(초)")]
     public float commandDelay = 5f;
+    [Tooltip("먹물 공격: 살아있는 틱토이 플레이어 시야를 가리는 시간(초)")]
+    public float[] inkSeconds = { 3f, 7f, 10f };
+    [Tooltip("정지: 맞은 틱토이·AI 가 멈추는 시간(초)")]
+    public float[] stopSeconds = { 2f, 3.5f, 5f };
+    [Tooltip("정지: 조준해서 맞출 수 있는 거리(m)")]
+    public float stopRange = 15f;
 
     [Header("와인더 추리 보조")]
     [Tooltip("Z 의심 표시가 보이는 시간(초)")]

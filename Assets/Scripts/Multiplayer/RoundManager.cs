@@ -60,7 +60,7 @@ public class RoundManager : MonoBehaviour
             else if (localTickToy != null)
             {
                 if (localTickToy.State == TickToyMove.TickToyState.Run) f |= NetPose.FlagRunning;
-                if (localTickToy.IsTrapFrozen) f |= NetPose.FlagTrapped;
+                if (localTickToy.IsTrapFrozen) f |= localTickToy.IsStopFrozen ? NetPose.FlagFrozen : NetPose.FlagTrapped;
                 if (localTickToy.HitFaceActive) f |= NetPose.FlagHitFace;
                 if (localTickToy.IsFainted) f |= NetPose.FlagFainted;
             }
@@ -711,6 +711,13 @@ public class RoundManager : MonoBehaviour
             localWinder.Freeze(seconds);
     }
 
+    /// <summary>(온라인) 와인더 '정지' 능력에 내 틱토이가 맞음</summary>
+    public void ApplyStopHit(float seconds)
+    {
+        if (localTickToy != null && !localTickToy.IsDead && !LateSpectator)
+            localTickToy.StopFreeze(seconds);
+    }
+
     // ---------------- 와인더 Z: 의심되는 틱토이 표시 ----------------
     const float MarkRange = 60f;
     float markReadyTime;
@@ -833,6 +840,12 @@ public class RoundManager : MonoBehaviour
         LocalCharIndex = ch; // 다른 사람 화면의 내 복사본도 이 모양으로 바뀜
         DisguiseLeft--;
         TickToyMove.KeepOneAudioListener();
+        // 먹물 공격 대처법: 변장하면 화면·얼굴 먹물이 모두 사라짐
+        if (InkEffect.LocalInked)
+        {
+            InkEffect.ClearLocal();
+            FusionMatchBackend.Online?.SendInkClear();
+        }
         if (hud != null)
             hud.SetDisguiseCount(DisguiseLeft);
     }

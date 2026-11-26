@@ -163,7 +163,7 @@ public class NetCharacter : NetworkBehaviour
                 return;
             }
             Write(NetPose.Capture(SourceAI.gameObject, NetId, NetPose.KindAI, Ch, !SourceAI.IsDead,
-                SourceAI.HitFaceActive ? NetPose.FlagHitFace : 0));
+                (SourceAI.HitFaceActive ? NetPose.FlagHitFace : 0) | (SourceAI.IsStopped ? NetPose.FlagFrozen : 0)));
             // 값이 실제로 바뀔 때만 기록 (같은 값이면 Fusion 이 보내지 않음)
             float now = Runner.SimulationTime;
             AiStateIndex = (byte)SourceAI.StateIndex;

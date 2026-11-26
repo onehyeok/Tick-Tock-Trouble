@@ -37,6 +37,15 @@ MonoBehaviour:
   - -1
   commandRadius: 6
   commandDelay: 5
+  inkSeconds:
+  - 3
+  - 7
+  - 10
+  stopSeconds:
+  - 2
+  - 3.5
+  - 5
+  stopRange: 15
   markSeconds: 3
   markCooldown: 10
   hintStartLeft: 120

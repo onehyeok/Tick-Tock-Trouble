@@ -12,7 +12,9 @@ public class TickToyHud : MonoBehaviour
         OneHit,
         Trap,
         Command,
-        Heal
+        Heal,
+        Ink,
+        Stop
     }
 
     [Header("Status")]
@@ -33,6 +35,10 @@ public class TickToyHud : MonoBehaviour
     [SerializeField] private Sprite trapAbilityIcon;
     [SerializeField] private Sprite commandAbilityIcon; // 와인더 명령하기 (DemoScene 에 연결돼 있음)
     [SerializeField] private Sprite healAbilityIcon;    // 와인더 회복하기 (DemoScene 에 연결돼 있음)
+    [SerializeField] private Sprite inkAbilityIcon;     // 와인더 먹물 공격 (Ability_Ink_Icon)
+    [SerializeField] private Sprite stopAbilityIcon;    // 와인더 정지 (Ability_Stop_Icon)
+    [SerializeField] private Texture2D inkTexture;      // 먹물 모양 (Images/Ability/Winder/Ink)
+    public Texture2D InkTexture => inkTexture;
     [SerializeField] private Sprite zeroAbilityIcon;
 
     [Header("UI")]
@@ -741,6 +747,10 @@ public class TickToyHud : MonoBehaviour
             abilityKind = AbilityKind.Command;
         else if (kind == 7)
             abilityKind = AbilityKind.Heal;
+        else if (kind == 8)
+            abilityKind = AbilityKind.Ink;
+        else if (kind == 9)
+            abilityKind = AbilityKind.Stop;
         else
             abilityKind = AbilityKind.Run;
         // 황금 몽둥이 / 덫은 레벨 없음
@@ -858,6 +868,16 @@ public class TickToyHud : MonoBehaviour
         ApplyAbilityToToys();
     }
 
+    /// <summary>씬에 연결 안 된 아이콘은 에디터에서만 파일에서 바로 불러옴</summary>
+    static Sprite Icon(Sprite linked, string file)
+    {
+#if UNITY_EDITOR
+        if (linked == null)
+            linked = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Images/Ability/Winder/" + file + ".png");
+#endif
+        return linked;
+    }
+
     void ShowAbility()
     {
         Sprite sprite = runAbilityIcon;
@@ -873,6 +893,10 @@ public class TickToyHud : MonoBehaviour
             sprite = commandAbilityIcon;
         else if (abilityKind == AbilityKind.Heal)
             sprite = healAbilityIcon;
+        else if (abilityKind == AbilityKind.Ink)
+            sprite = Icon(inkAbilityIcon, "Ability_Ink_Icon");
+        else if (abilityKind == AbilityKind.Stop)
+            sprite = Icon(stopAbilityIcon, "Ability_Stop_Icon");
 
         if (abilityIconRoot != null)
             abilityIconRoot.SetActive(true);
@@ -897,6 +921,10 @@ public class TickToyHud : MonoBehaviour
                 abilityFallbackText.text = "명령하기";
             else if (abilityKind == AbilityKind.Heal)
                 abilityFallbackText.text = "회복하기";
+            else if (abilityKind == AbilityKind.Ink)
+                abilityFallbackText.text = "먹물 공격";
+            else if (abilityKind == AbilityKind.Stop)
+                abilityFallbackText.text = "정지";
             else
                 abilityFallbackText.text = "달리기";
             abilityFallbackText.gameObject.SetActive(sprite == null);

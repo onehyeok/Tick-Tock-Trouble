@@ -83,6 +83,32 @@ public class TickToyAI : MonoBehaviour
     public int Hp => hp;
     public bool IsDead => dead;
 
+    // ---------------- 와인더 정지: 그 자리에서 멈춤 (애니메이션도 멈춤) ----------------
+    float stopUntil = -1f;
+    public bool IsStopped => stopUntil > 0f;
+
+    public void Stop(float seconds)
+    {
+        if (dead)
+            return;
+        stopUntil = Mathf.Max(stopUntil, Time.time + seconds);
+        if (animator != null)
+            animator.speed = 0f;
+    }
+
+    /// <summary>정지 중이면 true (끝나면 다시 움직임)</summary>
+    bool TickStop()
+    {
+        if (stopUntil <= 0f)
+            return false;
+        if (Time.time < stopUntil && !dead)
+            return true;
+        stopUntil = -1f;
+        if (animator != null)
+            animator.speed = 1f;
+        return false;
+    }
+
     // ---------------- 와인더 명령하기: 가만히 있다가 이모트 ----------------
     static readonly string[] EmoteStates = { "Greeting", "Dance1", "Dance2" }; // Z / X / C
     float commandEmoteAt = -1f;
@@ -353,6 +379,8 @@ public class TickToyAI : MonoBehaviour
             return;
         }
 
+        if (TickStop())
+            return;
         TickCommand();
         switch (state)
         {
@@ -385,6 +413,8 @@ public class TickToyAI : MonoBehaviour
             return;
         }
 
+        if (IsStopped)
+            return;
         inStep = true;
         stepPos = rb.position;
         StepMove();
@@ -1026,6 +1056,9 @@ public class TickToyAI : MonoBehaviour
     void Die()
     {
         commandEmoteAt = -1f;
+        if (stopUntil > 0f && animator != null)
+            animator.speed = 1f; // 정지 중에 쓰러져도 쓰러지는 동작은 보이게
+        stopUntil = -1f;
         StopEmote(); // 쓰러질 때 춤이 쓰러지는 동작을 덮지 않게
         dead = true;
         hp = 0;

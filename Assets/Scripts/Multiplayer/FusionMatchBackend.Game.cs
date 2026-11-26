@@ -464,6 +464,9 @@ public partial class FusionMatchBackend : MonoBehaviour, IMatchBackend, INetwork
     public const byte EvCommand = 7;
     public const byte EvHeal = 8;
     public const byte EvKill = 9;
+    public const byte EvInk = 10;
+    public const byte EvInkClear = 11;
+    public const byte EvStop = 12;
 
     /// <summary>내가 한 일을 모두에게 알림 (나는 이미 내 화면에서 했으므로 다시 하지 않음)</summary>
     void SendGameEvent(byte kind, Action<BinaryWriter> body)
@@ -496,6 +499,21 @@ public partial class FusionMatchBackend : MonoBehaviour, IMatchBackend, INetwork
 
     /// <summary>내 틱토이가 쓰러짐 → 때린 와인더의 '잡은 틱토이' 기록 +1 (그 와인더 화면에서 셈)</summary>
     public void SendKill(int attackerId) => SendGameEvent(EvKill, w => w.Write(attackerId));
+
+    /// <summary>와인더 먹물 공격: 모든 화면에서 살아있는 틱토이 플레이어에게 먹물 (지속 초)</summary>
+    public void SendInk(float seconds) => SendGameEvent(EvInk, w => w.Write(seconds));
+
+    /// <summary>내 틱토이가 변장해서 먹물이 지워짐 → 다른 화면의 내 얼굴 먹물도 지움</summary>
+    public void SendInkClear() => SendGameEvent(EvInkClear, w => { });
+
+    /// <summary>와인더 정지 발사: 맞은 대상 id (0 = 빗나감 / 틱토이 플레이어 / AI) · 정지 초 · 발사 줄기 시작·끝</summary>
+    public void SendStop(int targetId, float seconds, Vector3 from, Vector3 to) =>
+        SendGameEvent(EvStop, w =>
+        {
+            w.Write(targetId); w.Write(seconds);
+            w.Write(from.x); w.Write(from.y); w.Write(from.z);
+            w.Write(to.x); w.Write(to.y); w.Write(to.z);
+        });
 
     /// <summary>와인더 회복하기: 다른 화면의 내 브릭 주변에도 초록 이펙트</summary>
     public void SendHeal() => SendGameEvent(EvHeal, w => { });
@@ -594,6 +612,28 @@ public partial class FusionMatchBackend : MonoBehaviour, IMatchBackend, INetwork
                         ai.Command(WinderCommand.Delay, emote);
                 }
                 WinderCommand.ApplyRemote(center, emote, level, ids);
+                break;
+            }
+            case EvInk:
+                InkEffect.ApplyAll(rd.ReadSingle());
+                break;
+            case EvInkClear:
+                InkEffect.Clear(origin);
+                break;
+            case EvStop:
+            {
+                int id = rd.ReadInt32();
+                float seconds = rd.ReadSingle();
+                Vector3 from = new Vector3(rd.ReadSingle(), rd.ReadSingle(), rd.ReadSingle());
+                Vector3 to = new Vector3(rd.ReadSingle(), rd.ReadSingle(), rd.ReadSingle());
+                WinderStop.ShowShot(from, to);
+                if (id == 0)
+                    break; // 빗나감
+                if (id == LocalPlayerId)
+                    RoundManager.Instance?.ApplyStopHit(seconds);
+                // AI 는 방장 화면의 진짜 AI 를 멈춤 (다른 화면엔 정지 깃발로 보임)
+                else if (IsHost && id >= AiIdBase && aiById.TryGetValue(id, out TickToyAI ai) && ai != null && !ai.IsDead)
+                    ai.Stop(seconds);
                 break;
             }
             case EvSound:

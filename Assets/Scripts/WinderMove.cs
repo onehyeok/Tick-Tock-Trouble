@@ -75,6 +75,8 @@ public class WinderMove : MonoBehaviour
     private const int AbilityGold = 4; // Brick 황금 몽둥이 (레벨 없음)
     private const int AbilityTrap = 5; // 덫 (레벨 없음, 1회 설치)
     private const int AbilityCommand = 6; // 명령하기 (레벨 1~3: 틱토이에게 지시가 보이는 시점)
+    private const int AbilityInk = 8; // 먹물 공격 (Lv1 3초 / Lv2 7초 / Lv3 10초)
+    private const int AbilityStop = 9; // 정지 (R 조준 → 좌클릭, Lv1 2초 / Lv2 3.5초 / Lv3 5초)
     private const float TrapTargetWidth = 1.35f;
     private static readonly Color TrapPreviewValid = new Color(0.15f, 0.7f, 1f, 1f);
     private static readonly Color TrapPreviewInvalid = new Color(1f, 0.12f, 0.1f, 1f);
@@ -103,11 +105,15 @@ public class WinderMove : MonoBehaviour
     public bool IsFrozen => freezeTimeLeft > 0f;
     public bool IsGoldenClub => goldClubActive;
     /// <summary>황금 몽둥이·덫을 들고 있거나 쓰는 중 (아직 안 때림 / 아직 설치 안 함)</summary>
-    public bool SpringPaused => goldClubActive || trapPlacing
+    public bool SpringPaused => goldClubActive || trapPlacing || stopAiming
         || ((abilityKind == AbilityGold || abilityKind == AbilityTrap) && abilityLevel > 0)
         || Time.time < commandEndTime; // 명령하기 5초(AI 들이 춤출 때까지)가 끝나야 다시 감김
     private float commandEndTime;
     public bool IsPlacingTrap => trapPlacing;
+    /// <summary>덫 설치·정지 조준 중 (좌클릭이 공격이 아님)</summary>
+    public bool IsAimingAbility => trapPlacing || stopAiming;
+    private bool stopAiming;
+    private int stopLevel;
 
     /// <summary>등 태엽이 돈 각도 (0~360) → 다른 사람 화면의 태엽도 같은 각도로</summary>
     public float SpringDegrees => springDegrees;
@@ -476,6 +482,8 @@ public class WinderMove : MonoBehaviour
         {
             if (trapPlacing)
                 CancelTrapPlacement(false);
+            if (stopAiming)
+                CancelStopAim(false);
             if (IsFrozen)
                 EndFreeze();
             TickDeadFall();
@@ -502,6 +510,16 @@ public class WinderMove : MonoBehaviour
         if (trapPlacing)
         {
             TickTrapPlacement();
+            Prone();
+            Look();
+            Move();
+            UpdateMoveAnimation();
+            return;
+        }
+
+        if (stopAiming)
+        {
+            TickStopAim();
             Prone();
             Look();
             Move();
@@ -799,34 +817,58 @@ public class WinderMove : MonoBehaviour
         if ((abilityKind == AbilityGold || abilityKind == AbilityTrap) && abilityLevel > 0)
             return;
 
-        if ((abilityKind == AbilityHeal || abilityKind == AbilityCommand) && abilityLevel >= 3)
+        if (HasLevels(abilityKind) && abilityLevel >= 3)
             return;
 
         if (abilityLevel <= 0)
         {
-            // 무작위 능력: 황금 몽둥이 goldChance / 나머지를 회복하기·덫·명령하기가 똑같이 나눔
+            // 무작위 능력: 황금 몽둥이 goldChance / 나머지를 회복하기·덫·명령하기·먹물 공격·정지가 똑같이 나눔
             float goldChance = AbilitySettings.Current.goldChance;
             float roll = Random.value;
-            float third = (1f - goldChance) / 3f;
             if (roll < goldChance)
                 abilityKind = AbilityGold;
-            else if (roll < goldChance + third)
-                abilityKind = AbilityHeal;
-            else if (roll < goldChance + third * 2f)
-                abilityKind = AbilityTrap;
             else
-                abilityKind = AbilityCommand;
+            {
+                int[] pool = { AbilityHeal, AbilityTrap, AbilityCommand, AbilityInk, AbilityStop };
+                int i = Mathf.Min(pool.Length - 1, (int)((roll - goldChance) / (1f - goldChance) * pool.Length));
+                abilityKind = pool[i];
+            }
             abilityLevel = 1;
         }
-        else if (abilityKind == AbilityHeal || abilityKind == AbilityCommand)
+        else if (HasLevels(abilityKind))
             abilityLevel++; // 같은 능력이 또 나오면 레벨 업 (최대 3)
 
         if (hud != null)
             hud.PresentAbility(abilityKind, abilityLevel);
     }
 
+    static bool HasLevels(int kind) => kind == AbilityHeal || kind == AbilityCommand || kind == AbilityInk || kind == AbilityStop;
+
     void UpdateTrapTestKey()
     {
+        // 개발자 키 8: 황금 몽둥이 (레벨 없음)
+        if ((Input.GetKeyDown(KeyCode.Alpha8) || Input.GetKeyDown(KeyCode.Keypad8)) && State != WinderState.Dead && !trapPlacing && !stopAiming && !goldClubActive)
+        {
+            abilityKind = AbilityGold;
+            abilityLevel = 1;
+            if (hud != null)
+                hud.PresentAbility(AbilityGold, 1);
+            return;
+        }
+        // 개발자 키 6: 먹물 공격 / 7: 정지 (다시 누르면 레벨 업, 최대 3)
+        int testKind = 0;
+        if (Input.GetKeyDown(KeyCode.Alpha6) || Input.GetKeyDown(KeyCode.Keypad6))
+            testKind = AbilityInk;
+        else if (Input.GetKeyDown(KeyCode.Alpha7) || Input.GetKeyDown(KeyCode.Keypad7))
+            testKind = AbilityStop;
+        if (testKind != 0 && State != WinderState.Dead && !trapPlacing && !stopAiming)
+        {
+            abilityLevel = abilityKind == testKind ? Mathf.Min(abilityLevel + 1, 3) : 1;
+            abilityKind = testKind;
+            if (hud != null)
+                hud.PresentAbility(testKind, abilityLevel);
+            return;
+        }
         // 개발자 키 4: 명령하기 (다시 누르면 레벨 업, 최대 3 → Lv2·Lv3 시험용)
         if ((Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) && State != WinderState.Dead && !trapPlacing)
         {
@@ -866,8 +908,8 @@ public class WinderMove : MonoBehaviour
         int level = abilityLevel;
         abilityKind = 0;
         abilityLevel = 0;
-        if (kind != AbilityTrap)
-            MatchStats.Abilities++; // 내 기록: 능력 사용 수 (덫은 실제로 설치할 때 셈)
+        if (kind != AbilityTrap && kind != AbilityStop)
+            MatchStats.Abilities++; // 내 기록: 능력 사용 수 (덫·정지는 실제로 쓸 때 셈)
         if (hud != null)
             hud.ClearPresentedAbility();
 
@@ -882,6 +924,48 @@ public class WinderMove : MonoBehaviour
             WinderCommand.Use(transform.position, level);
             commandEndTime = Time.time + WinderCommand.Delay;
         }
+        else if (kind == AbilityInk)
+            InkEffect.Use(level);
+        else if (kind == AbilityStop)
+        {
+            stopAiming = true;
+            stopLevel = level;
+        }
+    }
+
+    // ---------------- 정지: 조준 → 좌클릭 ----------------
+    void TickStopAim()
+    {
+        // 우클릭·R: 취소 (능력 돌려받음)
+        if (Input.GetMouseButtonDown(1) || PressedAbilityKey())
+        {
+            CancelStopAim(true);
+            return;
+        }
+        Camera cam = fpsCam != null ? fpsCam : Camera.main;
+        GameObject target = WinderStop.FindTarget(cam, transform);
+        StopAimHud.Show(true);
+        WinderStop.Highlight(target); // 맞출 수 있는 모델은 파란색
+        // 좌클릭: 대상이 없어도 무조건 발사 (빗나가면 능력만 소모)
+        if (Input.GetMouseButtonDown(0))
+        {
+            WinderStop.Fire(cam, transform, target, stopLevel);
+            MatchStats.Abilities++;
+            CancelStopAim(false);
+        }
+    }
+
+    void CancelStopAim(bool refundAbility)
+    {
+        stopAiming = false;
+        StopAimHud.Show(false);
+        WinderStop.ClearHighlight();
+        if (!refundAbility)
+            return;
+        abilityKind = AbilityStop;
+        abilityLevel = stopLevel;
+        if (hud != null)
+            hud.PresentAbility(AbilityStop, stopLevel);
     }
 
     void BeginTrapPlacement()
@@ -1823,6 +1907,8 @@ public class WinderMove : MonoBehaviour
         RenderPipelineManager.endCameraRendering -= OnEndCameraRendering;
         Physics.ContactModifyEvent -= ModifyStepContacts;
         ReleaseStep();
+        if (stopAiming)
+            CancelStopAim(false);
     }
 
     bool FindClimbableStep(Vector3 dir, out Collider step, out float topY)

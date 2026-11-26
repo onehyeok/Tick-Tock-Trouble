@@ -261,6 +261,19 @@ public class TickToyMove : MonoBehaviour
     public bool CanJump => jumpLock <= 0f && jumpCooldown <= 0f && !leftGround;
 
     public bool IsTrapFrozen => trapFreezeLeft > 0f;
+    /// <summary>와인더 '정지' 능력에 맞아 멈춤 (덫과 같은 멈춤, 빨간 테두리 대신 정지 표시)</summary>
+    public bool IsStopFrozen => IsTrapFrozen && stopFrozen;
+    private bool stopFrozen;
+
+    /// <summary>와인더 정지 능력 — 지정 초 동안 이동·입력·애니메이션 멈춤</summary>
+    public void StopFreeze(float seconds)
+    {
+        if (State == TickToyState.Dead)
+            return;
+        bool trapped = IsTrapFrozen && !stopFrozen;
+        TrapFreeze(Mathf.Max(seconds, trapFreezeLeft));
+        stopFrozen = !trapped;
+    }
 
     bool IsTickToyCameraActive()
     {
@@ -278,6 +291,7 @@ public class TickToyMove : MonoBehaviour
         if (State == TickToyState.Dead)
             return;
 
+        stopFrozen = false;
         trapFreezeLeft = Mathf.Max(0.05f, seconds);
         MoveInput = Vector2.zero;
         if (animationController != null)
@@ -297,6 +311,7 @@ public class TickToyMove : MonoBehaviour
     void EndTrapFreeze()
     {
         trapFreezeLeft = 0f;
+        stopFrozen = false;
         if (bodyAnimator != null)
             bodyAnimator.speed = 1f;
 

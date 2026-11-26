@@ -87,8 +87,10 @@ public class WinderAnimation : MonoBehaviour
             default:
                 if (!GameSettings.MenuOpen)
                 {
-                    if (move == null || !move.IsPlacingTrap)
+                    if (move == null || !move.IsAimingAbility)
                         Attack();
+                    else
+                        ignoreHeldClick = true; // 덫 설치·정지 조준 클릭이 끝난 뒤 바로 휘두르지 않게
                     HitTickToys();
                     Jump();
                 }
