@@ -1,0 +1,9 @@
+winder=(-438.00, 74.44, 9.68) floorsBounds=Center: (-269.84, 105.59, 12.00), Extents: (234.01, 35.83, 88.00) tiles=3663
+play rect center=(-404.00, 74.44, 10.15) size=96
+tiles deleted=3013 left=650
+objects deleted=1747
+groundY=69.86449
+crates on Parking_checkOut at (-401.00, 69.86, -13.70) h=3.0
+crates on Bus stop at (-372.13, 69.86, 20.49) h=2.3
+stairs=0 crates=2
+done
