@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MapCatalog
   maps:
   - displayName: CITY
-    sceneName: DemoScene
+    sceneName: ExamDemoScene
     preview: {fileID: 21300000, guid: 6842a27702c48b640be0a87798dcfd1d, type: 3}
     available: 1
   - displayName: ??

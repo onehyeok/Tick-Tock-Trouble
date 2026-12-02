@@ -488,6 +488,141 @@ public class NetPuppet : MonoBehaviour
         return animator.GetCurrentAnimatorStateInfo(layer).fullPathHash;
     }
 
+    // ---------- 누운 몸 콜라이더: 기절한 척·엎드림 중엔 캡슐도 같이 누움 (와인더가 실제 몸 위치를 때리게) ----------
+    CapsuleCollider bodyCap;
+    bool capCached;
+    float standCapH, standCapR;
+    int standCapDir;
+    Vector3 standCapCenter;
+    static readonly HumanBodyBones[] LyingBones =
+    {
+        HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.Neck, HumanBodyBones.Head,
+        HumanBodyBones.LeftUpperArm, HumanBodyBones.RightUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.RightLowerArm,
+        HumanBodyBones.LeftHand, HumanBodyBones.RightHand, HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg,
+        HumanBodyBones.LeftLowerLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot,
+        HumanBodyBones.LeftToes, HumanBodyBones.RightToes
+    };
+
+    void LateUpdate()
+    {
+        FitBodyCollider();
+    }
+
+    void FitBodyCollider()
+    {
+        if (Kind == NetPose.KindWinder)
+            return;
+        if (!capCached)
+        {
+            capCached = true;
+            bodyCap = GetComponent<CapsuleCollider>();
+            if (bodyCap != null)
+            {
+                standCapH = bodyCap.height;
+                standCapR = bodyCap.radius;
+                standCapDir = bodyCap.direction;
+                standCapCenter = bodyCap.center;
+            }
+        }
+        if (bodyCap == null)
+            return;
+
+        // 쓰러짐: 그 사람 화면처럼 몸 콜라이더 없음
+        if (!Alive)
+        {
+            if (bodyCap.enabled)
+                bodyCap.enabled = false;
+            return;
+        }
+        if (!bodyCap.enabled)
+            bodyCap.enabled = true;
+
+        bool fainted = (flags & NetPose.FlagFainted) != 0;
+        bool lying = fainted || InLyingState();
+        if (!lying || animator == null || !animator.isHuman)
+        {
+            RestoreBodyCollider();
+            return;
+        }
+
+        Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
+        foreach (HumanBodyBones bone in LyingBones)
+        {
+            Transform t = animator.GetBoneTransform(bone);
+            if (t == null)
+                continue;
+            Vector3 local = transform.InverseTransformPoint(t.position);
+            min = Vector3.Min(min, local);
+            max = Vector3.Max(max, local);
+        }
+        if (float.IsPositiveInfinity(min.x))
+        {
+            RestoreBodyCollider();
+            return;
+        }
+        // 머리 앞(주둥이)까지
+        Transform head = animator.GetBoneTransform(HumanBodyBones.Head);
+        Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+        if (head != null && hips != null)
+        {
+            Vector3 along = transform.InverseTransformPoint(head.position) - transform.InverseTransformPoint(hips.position);
+            if (along.sqrMagnitude > 0.0001f)
+            {
+                Vector3 snout = transform.InverseTransformPoint(head.position) + along.normalized * 0.35f;
+                min = Vector3.Min(min, snout);
+                max = Vector3.Max(max, snout);
+            }
+        }
+        min.x -= 0.14f; max.x += 0.14f;
+        min.z -= 0.14f; max.z += 0.14f;
+        min.y -= 0.04f; max.y += 0.08f;
+        if (!fainted)
+            min.y = standCapCenter.y - standCapH * 0.5f; // 엎드림: 캡슐 바닥 = 지면
+
+        Vector3 size = max - min;
+        size.x = Mathf.Max(size.x, 0.5f);
+        size.z = Mathf.Max(size.z, 0.5f);
+        if (size.y < 0.35f)
+        {
+            max.y += 0.35f - size.y;
+            size.y = 0.35f;
+        }
+        bool alongZ = size.z >= size.x;
+        float longLen = alongZ ? size.z : size.x;
+        float lateral = alongZ ? size.x : size.z;
+        float radius = Mathf.Clamp(size.y * 0.5f, 0.18f, Mathf.Max(lateral * 0.5f, 0.18f));
+        Vector3 center = (min + max) * 0.5f;
+        center.y = min.y + radius;
+
+        bodyCap.direction = alongZ ? 2 : 0;
+        bodyCap.height = Mathf.Max(longLen, radius * 2f + 0.02f);
+        bodyCap.radius = radius;
+        bodyCap.center = center;
+    }
+
+    bool InLyingState()
+    {
+        if (animator == null || !animator.isActiveAndEnabled)
+            return false;
+        AnimatorStateInfo cur = animator.GetCurrentAnimatorStateInfo(0);
+        if (cur.IsName("Prone") || cur.IsName("Die"))
+            return true;
+        if (!animator.IsInTransition(0))
+            return false;
+        AnimatorStateInfo next = animator.GetNextAnimatorStateInfo(0);
+        return next.IsName("Prone") || next.IsName("Die");
+    }
+
+    void RestoreBodyCollider()
+    {
+        if (bodyCap.direction == standCapDir && bodyCap.height == standCapH && bodyCap.radius == standCapR && bodyCap.center == standCapCenter)
+            return;
+        bodyCap.direction = standCapDir;
+        bodyCap.height = standCapH;
+        bodyCap.radius = standCapR;
+        bodyCap.center = standCapCenter;
+    }
+
     void Update()
     {
         if (!hasTarget)
